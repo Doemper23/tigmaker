@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teljesítési Igazolás (TIG) Generátor és Számlaellenőrző</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@0.460.0"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .excel-sheet {
+            font-family: 'Roboto Condensed', 'Aptos Narrow', 'Arial Narrow', Arial, sans-serif;
+            font-size: 13px;
+            line-height: 1.4;
+            letter-spacing: 0px;
+            color: #000000;
+            background-color: #ffffff;
+        }
+        .excel-fill { background-color: #E7EDF5; }
+        .excel-border { border: 1px solid #4b5563; }
+        .excel-border-b { border-bottom: 1px solid #4b5563; }
+        .excel-border-t { border-top: 1px solid #4b5563; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="shield-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">TIG Generátor & Számlaellenőrző</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Cinext Kft. szerepkör- és Áfa tv. 55. § / 58. § audit + automatikus Excel (.xlsx)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button type="button" onclick="openApiKeyModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer" title="Gemini API kulcs beállítása">
+                    <i data-lucide="key" class="w-4 h-4 text-amber-600"></i>
+                    <span class="hidden md:inline">API kulcs</span>
+                </button>
+                <button type="button" id="btn-export-pdf-top" onclick="downloadPdf()" class="inline-flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl shadow-sm transition-all cursor-pointer">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    <span>PDF letöltése</span>
+                </button>
+                <button type="button" onclick="downloadExcel()" class="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 rounded-xl shadow-sm transition-all cursor-pointer">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Excel (.xlsx) letöltése</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <div class="xl:col-span-6 space-y-6">
+                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center">1</span>
+                            <h2 class="font-semibold text-slate-900">Számla feltöltése és előzetes audit</h2>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="loadSampleScenario(1)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors">Minta 1 (Helyes kimenő)</button>
+                            <button type="button" onclick="loadSampleScenario(2)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition-colors">Minta 2 (Hibás bejövő)</button>
+                            <button type="button" onclick="loadSampleScenario(3)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors">Minta 3 (Hibás kimenő)</button>
+                        </div>
+                    </div>
+                    <div class="p-4 sm:p-5 space-y-4">
+                        <div id="drop-zone" class="relative border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/50 hover:bg-blue-50/30 rounded-xl p-6 text-center transition-all cursor-pointer">
+                            <input type="file" id="file-input" accept=".pdf,image/jpeg,image/png,image/webp" class="hidden" onchange="handleFileSelect(event)">
+                            <div id="upload-prompt" class="space-y-2">
+                                <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 mx-auto flex items-center justify-center">
+                                    <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                                </div>
+                                <p class="text-sm font-medium text-slate-700">Húzd ide a számlát, vagy <span class="text-blue-600 underline">kattints a tallózáshoz</span></p>
+                                <p class="text-xs text-slate-500">Támogatott formátumok: PDF, JPG, PNG, WebP (max. 15 MB)</p>
+                            </div>
+                            <div id="file-preview-box" class="hidden flex items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200 text-left">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div id="file-thumb" class="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 overflow-hidden border border-slate-200">
+                                        <i data-lucide="file-text" class="w-6 h-6 text-slate-500"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p id="file-name" class="text-sm font-medium text-slate-900 truncate">szamla.pdf</p>
+                                        <p id="file-meta" class="text-xs text-slate-500">PDF dokumentum • 240 KB</p>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="clearUploadedFile(event)" class="p-2 text-slate-400 hover:text-red-600 rounded-lg hover:bg-slate-100 transition-colors" title="Fájl eltávolítása">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="ai-status" class="hidden rounded-xl p-3.5 text-sm flex items-center gap-3"></div>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-medium text-slate-600">Cinext Kft. szerepköre a TIG-en:</span>
+                                <span id="role-badge-mini" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-100 text-blue-800">Kiállító (Vállalkozó)</span>
+                            </div>
+                            <div class="inline-flex rounded-xl bg-slate-100 p-1">
+                                <button type="button" id="btn-role-issuer" onclick="switchCinextRole('issuer')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-slate-900 shadow-sm transition-all">Cinext = Vállalkozó</button>
+                                <button type="button" id="btn-role-recipient" onclick="switchCinextRole('recipient')" class="px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition-all">Cinext = Megrendelő</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="audit-report-section" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all">
+                    <div id="audit-header" class="p-4 sm:p-5 border-b flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+                        <div class="flex items-center gap-2.5">
+                            <div id="audit-header-icon" class="p-1.5 rounded-lg bg-emerald-100 text-emerald-700"><i data-lucide="file-check-2" class="w-5 h-5"></i></div>
+                            <div>
+                                <h2 class="font-bold text-slate-900 text-sm sm:text-base">Számlaellenőrzési Jegyzőkönyv</h2>
+                                <p class="text-xs text-slate-500">Előzetes jogszabályi és szerepkör-vizsgálat (Áfa tv. 55. § & 58. §)</p>
+                            </div>
+                        </div>
+                        <span id="audit-overall-badge" class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">MEGFELELŐ</span>
+                    </div>
+                    <div class="p-4 sm:p-5 space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div id="audit-card-role" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                                <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">1. Cinext Kft. szerepe</span><i id="audit-role-icon" data-lucide="building-2" class="w-4 h-4 text-blue-600"></i></div>
+                                <p id="audit-role-title" class="text-sm font-bold text-slate-900">Kiállító (Vállalkozó)</p>
+                                <p id="audit-role-desc" class="text-xs text-slate-600 leading-relaxed">Kimenő számla azonosítva.</p>
+                            </div>
+                            <div id="audit-card-type" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                                <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Teljesítés jellege</span><i data-lucide="repeat" class="w-4 h-4 text-indigo-600"></i></div>
+                                <p id="audit-type-title" class="text-sm font-bold text-slate-900">Eseti teljesítés (55. §)</p>
+                                <p id="audit-type-desc" class="text-xs text-slate-600 leading-relaxed">Egyszeri teljesítés alapján.</p>
+                            </div>
+                            <div id="audit-card-date" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                                <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">3. Teljesítési dátum</span><i id="audit-date-icon" data-lucide="calendar-check" class="w-4 h-4 text-emerald-600"></i></div>
+                                <p id="audit-date-title" class="text-sm font-bold text-slate-900">Helyes teljesítés</p>
+                                <div id="audit-dates-list" class="text-[11px] text-slate-600 space-y-0.5"></div>
+                            </div>
+                        </div>
+                        <div id="audit-alert-box" class="hidden rounded-xl border-2 border-red-200 bg-red-50/80 p-4 space-y-3">
+                            <div class="flex items-start gap-3">
+                                <i data-lucide="alert-octagon" class="w-5 h-5 text-red-600 shrink-0 mt-0.5"></i>
+                                <div class="space-y-1.5 flex-1">
+                                    <h3 class="text-sm font-bold text-red-900">Eltérés a teljesítési adatokban – Beavatkozás javasolt!</h3>
+                                    <ul id="audit-issues-list" class="list-disc list-inside text-xs text-red-800 space-y-1"></ul>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-red-200/70">
+                                <button type="button" id="btn-apply-recommended-date" onclick="applyRecommendedDate()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-xs transition-colors">
+                                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                                    <span id="btn-apply-date-text">Javasolt helyes dátum átvétele a TIG-be</span>
+                                </button>
+                                <button type="button" id="btn-copy-correction" onclick="copyPartnerCorrection()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-800 bg-white hover:bg-red-100 border border-red-300 rounded-xl transition-colors">
+                                    <i data-lucide="mail-warning" class="w-3.5 h-3.5"></i>
+                                    <span>Hiánypótlási / számlajavítási üzenet másolása</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center">2</span>
+                            <h2 class="font-semibold text-slate-900">Teljesítési igazolás adatainak szerkesztése</h2>
+                        </div>
+                        <button type="button" onclick="resetToDefaults()" class="text-xs text-slate-500 hover:text-slate-800 underline">Alaphelyzet</button>
+                    </div>
+                    <div class="p-4 sm:p-5 space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div class="space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Vállalkozó (Kibocsátó)</h3>
+                                    <button type="button" onclick="setCinextAsParty('contractor')" class="text-[11px] text-blue-600 hover:underline">Cinext Kft. beírása</button>
+                                </div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Vállalkozó neve</label><input type="text" data-field="contractorName" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Cím</label><input type="text" data-field="contractorAddress" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Adószám</label><input type="text" data-field="contractorTaxId" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Vállalkozó képviselője</label><input type="text" data-field="contractorRep" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Elérhetőség</label><input type="text" data-field="contractorContact" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                            </div>
+                            <div class="space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Megrendelő (Vevő)</h3>
+                                    <button type="button" onclick="setCinextAsParty('client')" class="text-[11px] text-emerald-700 hover:underline">Cinext Kft. beírása</button>
+                                </div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Megrendelő neve</label><input type="text" data-field="clientName" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Cím</label><input type="text" data-field="clientAddress" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Adószám</label><input type="text" data-field="clientTaxId" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Megrendelő képviselője</label><input type="text" data-field="clientRep" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Elérhetőség</label><input type="text" data-field="clientContact" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                            </div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Teljesítés és keltezés adatai</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                <div class="sm:col-span-2"><label class="block text-xs font-medium text-slate-700 mb-1">Tárgy</label><input type="text" data-field="subject" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Fizetési mód</label><input type="text" data-field="paymentMethod" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Teljesítés időpontja</label><input type="text" data-field="completionDate" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Megrendelés azonosítója</label><input type="text" data-field="orderId" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Keltezés helye</label><input type="text" data-field="issuePlace" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                                <div><label class="block text-xs font-medium text-slate-700 mb-1">Keltezés dátuma</label><input type="text" data-field="issueDate" oninput="updateField(this)" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                            </div>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Teljesített tételek</h3>
+                                <button type="button" onclick="addItemRow()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">+ Új tétel</button>
+                            </div>
+                            <div id="items-editor-list" class="space-y-3"></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="xl:col-span-6 xl:sticky xl:top-20 space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/80">
+                        <h2 class="font-semibold text-slate-900 text-sm">Élő Excel előnézet (tig_.xlsx minta alapján)</h2>
+                        <span class="text-xs text-slate-500 bg-slate-200/70 px-2.5 py-1 rounded-full">Munka1 • Aptos Narrow</span>
+                    </div>
+                    <div class="p-4 sm:p-6 bg-slate-200/60 overflow-x-auto">
+                        <div id="live-preview-container" class="excel-sheet w-full max-w-[760px] mx-auto p-6 sm:p-8 shadow-md border border-slate-300 rounded-xs"></div>
+                    </div>
+                    <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-xs text-slate-500">Dinamikus Excel képletekkel és A4 PDF exporttal.</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btn-export-pdf-bottom" onclick="downloadPdf()" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition-all cursor-pointer">PDF letöltése</button>
+                            <button type="button" onclick="downloadExcel()" class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition-all cursor-pointer">Excel (.xlsx) letöltése</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- API Kulcs Modal -->
+    <div id="apikey-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 p-5 space-y-4">
+            <h3 class="font-bold text-slate-900 text-base">Google Gemini API Kulcs beállítása</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">Add meg a Google AI Studio API kulcsodat (a böngésződ helyi tárhelyén mentjük el), hogy a számlafeldolgozó AI külső szerveren is működjön.</p>
+            <input type="password" id="modal-api-key-input" placeholder="AIzaSy..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl font-mono outline-none focus:ring-2 focus:ring-blue-500">
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeApiKeyModal()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Mégse</button>
+                <button type="button" onclick="saveApiKeyFromModal()" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">Mentés</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_EMBEDDED_API_KEY = "__EMBEDDED_GEMINI_API_KEY__";
+        function getActiveGeminiApiKey() {
+            const stored = localStorage.getItem('cinext_gemini_api_key');
+            if (stored && stored.trim()) return stored.trim();
+            if (DEFAULT_EMBEDDED_API_KEY && DEFAULT_EMBEDDED_API_KEY !== "__EMBEDDED_GEMINI_API_KEY__") return DEFAULT_EMBEDDED_API_KEY;
+            return "";
+        }
+        function openApiKeyModal() {
+            document.getElementById('modal-api-key-input').value = getActiveGeminiApiKey();
+            document.getElementById('apikey-modal').classList.remove('hidden');
+        }
+        function closeApiKeyModal() {
+            document.getElementById('apikey-modal').classList.add('hidden');
+        }
+        function saveApiKeyFromModal() {
+            const val = document.getElementById('modal-api-key-input').value.trim();
+            if (val) localStorage.setItem('cinext_gemini_api_key', val);
+            else localStorage.removeItem('cinext_gemini_api_key');
+            closeApiKeyModal();
+            showToast('Gemini API kulcs elmentve!', 'success');
+        }
+
+        const CINEXT_DATA = {
+            name: 'Cinext Kft.',
+            address: '1082 Budapest, Futó utca 47-53. VII. em.',
+            taxId: '25591451-2-42',
+            rep: 'Dömötör Tamás Albert',
+            contact: '+36-70-611-6011'
+        };
+
+        let currentCinextRole = 'issuer';
+        let lastAuditResult = null;
+        let tigState = getInitialState();
+
+        function getTodayFormatted() {
+            const d = new Date();
+            return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function formatIsoToHungarianDate(isoStr, withTrailingDot = true) {
+            if (!isoStr) return '';
+            const clean = String(isoStr).trim().replace(/\.+$/, '').replace(/-/g, '.');
+            return withTrailingDot ? `${clean}.` : clean;
+        }
+        function getInitialState() {
+            const today = getTodayFormatted();
+            return {
+                contractorName: CINEXT_DATA.name,
+                contractorAddress: CINEXT_DATA.address,
+                contractorTaxId: CINEXT_DATA.taxId,
+                contractorRep: CINEXT_DATA.rep,
+                contractorContact: CINEXT_DATA.contact,
+                clientName: '', clientAddress: '', clientTaxId: '', clientRep: '', clientContact: '',
+                subject: 'Szerződés alapján való teljesítés',
+                paymentMethod: 'Utalás',
+                completionDate: `${today}.`,
+                orderId: '', issuePlace: 'Budapest', issueDate: today,
+                items: [{ name: '', quantity: '', unit: '', unitPrice: '', vatRate: 0.27 }]
+            };
+        }
+        function switchCinextRole(role) {
+            currentCinextRole = role;
+            const btnIssuer = document.getElementById('btn-role-issuer');
+            const btnRecipient = document.getElementById('btn-role-recipient');
+            const badge = document.getElementById('role-badge-mini');
+            if (role === 'issuer') {
+                btnIssuer.className = 'px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-slate-900 shadow-sm transition-all';
+                btnRecipient.className = 'px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+                badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-100 text-blue-800';
+                badge.textContent = 'Kiállító (Vállalkozó)';
+                if (isCinextMatch(tigState.clientName, tigState.clientTaxId)) {
+                    const p = { name: tigState.contractorName, address: tigState.contractorAddress, taxId: tigState.contractorTaxId, rep: tigState.contractorRep, contact: tigState.contractorContact };
+                    setCinextAsParty('contractor', false);
+                    tigState.clientName = p.name; tigState.clientAddress = p.address; tigState.clientTaxId = p.taxId; tigState.clientRep = p.rep; tigState.clientContact = p.contact;
+                } else { setCinextAsParty('contractor', false); }
+            } else {
+                btnRecipient.className = 'px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-slate-900 shadow-sm transition-all';
+                btnIssuer.className = 'px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+                badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-100 text-amber-800';
+                badge.textContent = 'BEFOGADÓ (Megrendelő)';
+                if (isCinextMatch(tigState.contractorName, tigState.contractorTaxId)) {
+                    const p = { name: tigState.clientName, address: tigState.clientAddress, taxId: tigState.clientTaxId, rep: tigState.clientRep, contact: tigState.clientContact };
+                    tigState.contractorName = p.name; tigState.contractorAddress = p.address; tigState.contractorTaxId = p.taxId; tigState.contractorRep = p.rep; tigState.contractorContact = p.contact;
+                    setCinextAsParty('client', false);
+                } else { setCinextAsParty('client', false); }
+            }
+            syncFormFromState(); renderLivePreview();
+        }
+        function setCinextAsParty(target, notify = true) {
+            if (target === 'contractor') {
+                tigState.contractorName = CINEXT_DATA.name; tigState.contractorAddress = CINEXT_DATA.address; tigState.contractorTaxId = CINEXT_DATA.taxId; tigState.contractorRep = CINEXT_DATA.rep; tigState.contractorContact = CINEXT_DATA.contact;
+            } else {
+                tigState.clientName = CINEXT_DATA.name; tigState.clientAddress = CINEXT_DATA.address; tigState.clientTaxId = CINEXT_DATA.taxId; tigState.clientRep = CINEXT_DATA.rep; tigState.clientContact = CINEXT_DATA.contact;
+            }
+            if (notify) { syncFormFromState(); renderLivePreview(); showToast('Cinext Kft. törzsadatai beillesztve.', 'info'); }
+        }
+        function isCinextMatch(name, taxId) {
+            return (name || '').toLowerCase().includes('cinext') || (taxId || '').replace(/[^0-9]/g, '').startsWith('25591451');
+        }
+        function resetToDefaults() {
+            tigState = getInitialState(); lastAuditResult = null;
+            document.getElementById('audit-report-section').classList.add('hidden');
+            switchCinextRole('issuer'); clearUploadedFile(); syncFormFromState(); renderItemsEditor(); renderLivePreview();
+            showToast('Űrlap alaphelyzetbe állítva.', 'info');
+        }
+        function syncFormFromState() {
+            document.querySelectorAll('[data-field]').forEach(input => { input.value = tigState[input.getAttribute('data-field')] ?? ''; });
+        }
+        function updateField(el) { tigState[el.getAttribute('data-field')] = el.value; renderLivePreview(); }
+        function addItemRow() { tigState.items.push({ name: '', quantity: 1, unit: 'alk', unitPrice: 0, vatRate: 0.27 }); renderItemsEditor(); renderLivePreview(); }
+        function removeItemRow(index) {
+            if (tigState.items.length === 1) tigState.items[0] = { name: '', quantity: '', unit: '', unitPrice: '', vatRate: 0.27 };
+            else tigState.items.splice(index, 1);
+            renderItemsEditor(); renderLivePreview();
+        }
+        function updateItemField(index, key, value) {
+            tigState.items[index][key] = (key === 'quantity' || key === 'unitPrice' || key === 'vatRate') ? (value === '' ? '' : Number(value)) : value;
+            renderLivePreview();
+        }
+        function renderItemsEditor() {
+            const container = document.getElementById('items-editor-list');
+            container.innerHTML = '';
+            tigState.items.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 space-y-2.5';
+                row.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex-1">
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Szolgáltatás / tétel (#${idx + 1})</label>
+                            <input type="text" value="${escapeHtml(item.name)}" oninput="updateItemField(${idx}, 'name', this.value)" class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg outline-none">
+                        </div>
+                        <button type="button" onclick="removeItemRow(${idx})" class="mt-5 p-1.5 text-slate-400 hover:text-red-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div><label class="block text-[11px] font-medium text-slate-600 mb-1">Mennyiség</label><input type="number" step="any" value="${item.quantity}" oninput="updateItemField(${idx}, 'quantity', this.value)" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg outline-none"></div>
+                        <div><label class="block text-[11px] font-medium text-slate-600 mb-1">Me</label><input type="text" value="${escapeHtml(item.unit)}" oninput="updateItemField(${idx}, 'unit', this.value)" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg outline-none"></div>
+                        <div><label class="block text-[11px] font-medium text-slate-600 mb-1">Nettó egységár</label><input type="number" step="any" value="${item.unitPrice}" oninput="updateItemField(${idx}, 'unitPrice', this.value)" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg outline-none"></div>
+                        <div><label class="block text-[11px] font-medium text-slate-600 mb-1">ÁFA</label>
+                            <select onchange="updateItemField(${idx}, 'vatRate', this.value)" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg outline-none">
+                                <option value="0.27" ${Number(item.vatRate) === 0.27 ? 'selected' : ''}>27%</option>
+                                <option value="0.18" ${Number(item.vatRate) === 0.18 ? 'selected' : ''}>18%</option>
+                                <option value="0.05" ${Number(item.vatRate) === 0.05 ? 'selected' : ''}>5%</option>
+                                <option value="0" ${Number(item.vatRate) === 0 ? 'selected' : ''}>0% / AAM</option>
+                            </select>
+                        </div>
+                    </div>`;
+                container.appendChild(row);
+            });
+            if (window.lucide) lucide.createIcons();
+        }
+        function formatHUF(val) {
+            if (val === '' || val === null || val === undefined || isNaN(val)) return '0 Ft';
+            return Math.round(Number(val)).toLocaleString('hu-HU') + ' Ft';
+        }
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function cleanEmptyValue(val) {
+            if (val === null || val === undefined) return '';
+            const trimmed = String(val).trim();
+            if (!trimmed) return '';
+            const placeholders = ['-', '–', '—', 'n/a', 'na', 'nincs', 'nincs megadva', 'nem szerepel', 'nem található', 'ismeretlen', 'null', 'undefined', 'opcionális', 'üres'];
+            return placeholders.includes(trimmed.toLowerCase()) ? '' : trimmed;
+        }
+        function formatIssueDateLine(place, dateStr) {
+            const p = (place || '').trim();
+            const d = (dateStr || '').replace(/\.+$/, '').trim();
+            if (p && d) return `${p}, ${d}.`;
+            return p || (d ? `${d}.` : '');
+        }
+        function renderLivePreview() {
+            const container = document.getElementById('live-preview-container');
+            const minRows = Math.max(5, tigState.items.length);
+            let totalNet = 0, totalGross = 0, itemRowsHtml = '';
+            for (let i = 0; i < minRows; i++) {
+                const item = tigState.items[i] || { name: '', quantity: '', unit: '', unitPrice: '', vatRate: 0.27 };
+                const qty = Number(item.quantity) || 0;
+                const price = Number(item.unitPrice) || 0;
+                const vat = item.vatRate !== '' && item.vatRate !== undefined ? Number(item.vatRate) : 0.27;
+                const hasValues = item.name || item.quantity !== '' || item.unitPrice !== '';
+                const net = qty * price;
+                const gross = net * (1 + vat);
+                if (hasValues) { totalNet += net; totalGross += gross; }
+                itemRowsHtml += `
+                    <tr class="min-h-[28px]">
+                        <td class="excel-border excel-fill px-2.5 py-1.5 align-middle leading-snug">${escapeHtml(item.name)}</td>
+                        <td class="excel-border excel-fill px-2.5 py-1.5 text-right align-middle">${item.quantity !== '' ? item.quantity : ''}</td>
+                        <td class="excel-border excel-fill px-2.5 py-1.5 text-center align-middle">${escapeHtml(item.unit)}</td>
+                        <td class="excel-border excel-fill px-2.5 py-1.5 text-right align-middle">${item.unitPrice !== '' ? formatHUF(price) : ''}</td>
+                        <td class="excel-border px-2.5 py-1.5 text-right align-middle">${hasValues ? formatHUF(net) : '0 Ft'}</td>
+                        <td class="excel-border px-2.5 py-1.5 text-center align-middle">${hasValues ? Math.round(vat * 100) + '%' : ''}</td>
+                        <td class="excel-border px-2.5 py-1.5 text-right align-middle">${hasValues ? formatHUF(gross) : '0 Ft'}</td>
+                    </tr>`;
+            }
+            const dateLine = formatIssueDateLine(tigState.issuePlace, tigState.issueDate);
+            container.innerHTML = `
+                <table class="w-full border-collapse table-fixed">
+                    <colgroup><col style="width:26%;"><col style="width:11%;"><col style="width:8%;"><col style="width:16%;"><col style="width:15%;"><col style="width:8%;"><col style="width:16%;"></colgroup>
+                    <tbody>
+                        <tr><td colspan="7" class="text-center font-bold text-[18px] py-2.5">TELJESÍTÉSI IGAZOLÁS</td></tr>
+                        <tr class="spacer-row-sm"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5 font-bold">Vállalkozó:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.contractorName)}</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Cím:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.contractorAddress)}</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Adószám:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.contractorTaxId)}</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Vállalkozó képviselője:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.contractorRep)}</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Elérhetőség:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.contractorContact)}</td></tr>
+                        <tr class="spacer-row-md"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5 font-bold">Megrendelő:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.clientName)}</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Cím:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.clientAddress)}</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Adószám:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.clientTaxId)}</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Megrendelő képviselője</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.clientRep)}</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Elérhetőség:</td><td colspan="6" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.clientContact)}</td></tr>
+                        <tr class="spacer-row-sm"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Tárgy:</td><td colspan="3" class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.subject)}</td><td></td><td class="excel-border px-2.5 py-1.5">Fiz.mód:</td><td class="excel-border excel-fill px-2.5 py-1.5">${escapeHtml(tigState.paymentMethod)}</td></tr>
+                        <tr class="spacer-row-sm"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td class="excel-border px-2.5 py-1.5">Teljesítés időpontja:</td><td class="excel-border excel-fill px-1.5 py-1.5 text-center">${escapeHtml(tigState.completionDate)}</td><td></td><td colspan="2" class="excel-border px-2 py-1.5 text-center">Megrendelés azonosítója:</td><td colspan="2" class="excel-border excel-fill px-2 py-1.5 text-center">${escapeHtml(tigState.orderId)}</td></tr>
+                        <tr class="spacer-row-sm"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td colspan="7" class="excel-border-b text-center py-3 px-4 leading-relaxed">A teljesítés kapcsán az elvégzett munka ellenértékéről számla kiállítására és benyújtására jogosult az alábbiak szerint:</td></tr>
+                        <tr class="font-bold"><td class="excel-border px-2.5 py-1.5">Szolgáltatás</td><td class="excel-border px-1.5 py-1.5 text-center">Mennyiség</td><td class="excel-border px-1.5 py-1.5 text-center">Me</td><td class="excel-border px-1.5 py-1.5 text-center">Egységár</td><td class="excel-border px-1.5 py-1.5 text-center">Nettó ár</td><td class="excel-border px-1.5 py-1.5 text-center">ÁFA</td><td class="excel-border px-1.5 py-1.5 text-center">Bruttó ár</td></tr>
+                        ${itemRowsHtml}
+                        <tr class="font-bold"><td colspan="4" class="excel-border px-2.5 py-1.5">Teljesítések összesen</td><td class="excel-border px-2.5 py-1.5 text-right">${formatHUF(totalNet)}</td><td class="excel-border px-2.5 py-1.5"></td><td class="excel-border px-2.5 py-1.5 text-right">${formatHUF(totalGross)}</td></tr>
+                        <tr class="spacer-row-sm"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td colspan="7" class="text-center py-3.5 px-4 leading-relaxed">A feladat(ok) teljesítését igazolom, jelen jegyzőkönyv alapján a Vállalkozó a fenti teljesítések összértékű számla benyújtására jogosult.</td></tr>
+                        <tr class="spacer-row-md"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td class="excel-fill px-2.5 py-1.5">${escapeHtml(dateLine)}</td><td colspan="6"></td></tr>
+                        <tr><td colspan="3"></td><td colspan="2" class="excel-border-t text-center pt-1 pb-1">Vállalkozó</td><td colspan="2"></td></tr>
+                        <tr class="spacer-row-lg"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td colspan="3"></td><td colspan="2" class="excel-border-t text-center pt-1 pb-1">Megrendelő</td><td colspan="2"></td></tr>
+                    </tbody>
+                </table>`;
+        }
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('drop-zone');
+            const fileInput = document.getElementById('file-input');
+            dropZone.addEventListener('click', (e) => { if (!e.target.closest('button')) fileInput.click(); });
+            ['dragenter', 'dragover'].forEach(evt => dropZone.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('border-blue-500', 'bg-blue-50/60'); }));
+            ['dragleave', 'drop'].forEach(evt => dropZone.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('border-blue-500', 'bg-blue-50/60'); }));
+            dropZone.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.length) processUploadedFile(e.dataTransfer.files[0]); });
+        }
+        function handleFileSelect(e) { if (e.target.files?.[0]) processUploadedFile(e.target.files[0]); }
+        function clearUploadedFile(e) {
+            if (e) e.stopPropagation();
+            document.getElementById('file-input').value = '';
+            document.getElementById('upload-prompt').classList.remove('hidden');
+            document.getElementById('file-preview-box').classList.add('hidden');
+            document.getElementById('ai-status').classList.add('hidden');
+        }
+        function setAiStatus(type, html) {
+            const el = document.getElementById('ai-status');
+            el.className = 'rounded-xl p-3.5 text-sm flex items-center gap-3 border ' + (type === 'loading' ? 'bg-blue-50 text-blue-800 border-blue-200' : type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200');
+            el.innerHTML = html;
+        }
+        async function processUploadedFile(file) {
+            const apiKey = getActiveGeminiApiKey();
+            if (!apiKey) {
+                openApiKeyModal();
+                showToast('Add meg a Gemini API kulcsodat az AI számlafeldolgozáshoz!', 'info');
+                return;
+            }
+            document.getElementById('upload-prompt').classList.add('hidden');
+            document.getElementById('file-preview-box').classList.remove('hidden');
+            document.getElementById('file-name').textContent = file.name;
+            document.getElementById('file-meta').textContent = `${file.type === 'application/pdf' ? 'PDF dokumentum' : 'Képfájl'} • ${Math.round(file.size / 1024)} KB`;
+            setAiStatus('loading', '<span>A Gemini AI elemzi a számlát és kinyeri az adatokat...</span>');
+            try {
+                const base64Data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
+                const extracted = await callGeminiInvoiceExtractor(base64Data, file.type, apiKey);
+                applyExtractedData(extracted);
+                setAiStatus('success', '<span>Sikeres adatkinyerés és számlaellenőrzés!</span>');
+                showToast('Számla adatai sikeresen kinyerve!', 'success');
+            } catch (err) {
+                console.error(err);
+                setAiStatus('error', '<span>Hiba történt az AI feldolgozás során. Ellenőrizd az API kulcsot!</span>');
+                showToast('Nem sikerült feldolgozni a számlát.', 'error');
+            }
+        }
+        async function callGeminiInvoiceExtractor(base64Data, mimeType, apiKey) {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+            const systemPrompt = `Te egy precíz magyar adójogi és számlaellenőrző szakértő vagy.
+Elemezd a számlát a Cinext Kft. (Adószám: 25591451-2-42, 1082 Budapest, Futó utca 47-53. VII. em.) szempontjából (cinextRole: "issuer" | "recipient" | "none") és a magyar Áfa tv. 55. § / 58. § szabályai szerint. Ha bármely adat nem szerepel a számlán, hagyj üres stringet ("").`;
+            const partySchema = { type: "OBJECT", properties: { name: { type: "STRING" }, address: { type: "STRING" }, taxNumber: { type: "STRING" }, representative: { type: "STRING" }, contact: { type: "STRING" } } };
+            const payload = {
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: [{ role: "user", parts: [{ text: "Elemezd a csatolt számlát!" }, { inlineData: { mimeType, data: base64Data } }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            cinextRole: { type: "STRING", enum: ["issuer", "recipient", "none"] },
+                            cinextRoleExplanation: { type: "STRING" },
+                            issuer: partySchema, recipient: partySchema,
+                            invoiceNumber: { type: "STRING" }, orderId: { type: "STRING" }, paymentMethod: { type: "STRING" },
+                            invoiceDate: { type: "STRING" }, performanceDate: { type: "STRING" }, dueDate: { type: "STRING" },
+                            billingPeriodStart: { type: "STRING" }, billingPeriodEnd: { type: "STRING" },
+                            performanceType: { type: "STRING", enum: ["one_time", "continuous"] },
+                            performanceTypeLabel: { type: "STRING" }, performanceTypeReason: { type: "STRING" },
+                            isPerformanceValid: { type: "BOOLEAN" }, validationSeverity: { type: "STRING", enum: ["ok", "warning", "error"] },
+                            validationIssues: { type: "ARRAY", items: { type: "STRING" } },
+                            recommendedPerformanceDate: { type: "STRING" }, partnerCorrectionDraft: { type: "STRING" },
+                            items: { type: "ARRAY", items: { type: "OBJECT", properties: { description: { type: "STRING" }, quantity: { type: "NUMBER" }, unit: { type: "STRING" }, unitPriceNet: { type: "NUMBER" }, vatRate: { type: "NUMBER" } } } }
+                        }
+                    }
+                }
+            };
+            const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const result = await response.json();
+            return JSON.parse(result.candidates[0].content.parts[0].text);
+        }
+        function applyExtractedData(data) {
+            if (!data || typeof data !== 'object') return;
+            lastAuditResult = data;
+            const issuer = data.issuer || {}, recipient = data.recipient || {};
+            if (data.cinextRole === 'recipient') {
+                currentCinextRole = 'recipient';
+                tigState.contractorName = cleanEmptyValue(issuer.name); tigState.contractorAddress = cleanEmptyValue(issuer.address); tigState.contractorTaxId = cleanEmptyValue(issuer.taxNumber); tigState.contractorRep = cleanEmptyValue(issuer.representative); tigState.contractorContact = cleanEmptyValue(issuer.contact);
+                setCinextAsParty('client', false);
+            } else {
+                currentCinextRole = data.cinextRole === 'none' ? 'none' : 'issuer';
+                setCinextAsParty('contractor', false);
+                tigState.clientName = cleanEmptyValue(recipient.name); tigState.clientAddress = cleanEmptyValue(recipient.address); tigState.clientTaxId = cleanEmptyValue(recipient.taxNumber); tigState.clientRep = cleanEmptyValue(recipient.representative); tigState.clientContact = cleanEmptyValue(recipient.contact);
+            }
+            tigState.paymentMethod = cleanEmptyValue(data.paymentMethod) || 'Utalás';
+            const perfFormatted = formatIsoToHungarianDate(data.performanceDate, true);
+            if (perfFormatted) tigState.completionDate = perfFormatted;
+            tigState.orderId = cleanEmptyValue(data.orderId) || cleanEmptyValue(data.invoiceNumber);
+            const invDateNoDot = formatIsoToHungarianDate(data.invoiceDate, false);
+            if (invDateNoDot) tigState.issueDate = invDateNoDot;
+            if (Array.isArray(data.items) && data.items.length > 0) {
+                tigState.items = data.items.map(item => ({
+                    name: cleanEmptyValue(item.description) || cleanEmptyValue(item.name),
+                    quantity: item.quantity ?? 1,
+                    unit: cleanEmptyValue(item.unit) || 'alk',
+                    unitPrice: item.unitPriceNet ?? item.unitPrice ?? 0,
+                    vatRate: item.vatRate !== undefined ? item.vatRate : 0.27
+                }));
+            }
+            renderAuditPanel(data); syncFormFromState(); renderItemsEditor(); renderLivePreview();
+        }
+        function renderAuditPanel(data) {
+            const section = document.getElementById('audit-report-section');
+            section.classList.remove('hidden');
+            const badge = document.getElementById('audit-overall-badge');
+            badge.textContent = data.validationSeverity === 'ok' ? 'MEGFELELŐ TELJESÍTÉS' : 'HIBÁS TELJESÍTÉS';
+            badge.className = data.validationSeverity === 'ok' ? 'px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800' : 'px-3 py-1 text-xs font-bold rounded-full bg-red-100 text-red-800';
+            document.getElementById('audit-role-title').textContent = data.cinextRole === 'recipient' ? 'BEFOGADÓ (Vevő)' : 'Kiállító (Vállalkozó)';
+            document.getElementById('audit-role-desc').textContent = data.cinextRoleExplanation || '';
+            document.getElementById('audit-type-title').textContent = data.performanceTypeLabel || '';
+            document.getElementById('audit-type-desc').textContent = data.performanceTypeReason || '';
+            document.getElementById('audit-date-title').textContent = data.validationSeverity === 'ok' ? 'Megfelelő dátumozás' : 'Hibás teljesítési dátum!';
+            document.getElementById('audit-dates-list').innerHTML = `<div>Számla kelte: <strong>${formatIsoToHungarianDate(data.invoiceDate) || '-'}</strong></div><div>Megadott teljesítés: <strong>${formatIsoToHungarianDate(data.performanceDate) || '-'}</strong></div><div>Fizetési határidő: <strong>${formatIsoToHungarianDate(data.dueDate) || '-'}</strong></div>`;
+            const alertBox = document.getElementById('audit-alert-box');
+            const btnApply = document.getElementById('btn-apply-recommended-date');
+            if (data.validationSeverity !== 'ok' && data.validationIssues?.length) {
+                alertBox.classList.remove('hidden');
+                document.getElementById('audit-issues-list').innerHTML = data.validationIssues.map(i => `<li>${escapeHtml(i)}</li>`).join('');
+                if (data.recommendedPerformanceDate) {
+                    btnApply.classList.remove('hidden');
+                    document.getElementById('btn-apply-date-text').textContent = `Javasolt helyes dátum (${formatIsoToHungarianDate(data.recommendedPerformanceDate)}) átvétele`;
+                } else btnApply.classList.add('hidden');
+            } else alertBox.classList.add('hidden');
+        }
+        function applyRecommendedDate() {
+            if (!lastAuditResult?.recommendedPerformanceDate) return;
+            tigState.completionDate = formatIsoToHungarianDate(lastAuditResult.recommendedPerformanceDate, true);
+            syncFormFromState(); renderLivePreview();
+            showToast('Teljesítés időpontja frissítve!', 'success');
+        }
+        function copyPartnerCorrection() {
+            const draft = lastAuditResult?.partnerCorrectionDraft || 'Kérjük a számla teljesítési időpontjának helyesbítését.';
+            const t = document.createElement('textarea'); t.value = draft; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t);
+            showToast('Üzenet vágólapra másolva!', 'success');
+        }
+        function loadSampleScenario(id) {
+            const samples = {
+                1: { cinextRole: 'issuer', cinextRoleExplanation: 'Cinext Kft. a számla kiállítója.', issuer: CINEXT_DATA, recipient: { name: 'Horizont Logisztikai Zrt.', address: '1134 Budapest, Váci út 45.', taxNumber: '14892310-2-41' }, orderId: 'MEG-2025/0842', invoiceDate: '2025-09-24', performanceDate: '2025-09-24', dueDate: '2025-10-02', performanceTypeLabel: 'Eseti teljesítés (55. §)', validationSeverity: 'ok', items: [{ description: 'Egyedi ERP-API adatkapcsolati modul fejlesztése', quantity: 1, unit: 'alk', unitPriceNet: 450000, vatRate: 0.27 }] },
+                2: { cinextRole: 'recipient', cinextRoleExplanation: 'Cinext Kft. a befogadó (vevő).', issuer: { name: 'NetSys Informatikai Kft.', address: '1117 Budapest, Irinyi J. u. 4.', taxNumber: '24198765-2-43' }, recipient: CINEXT_DATA, orderId: 'ALV-2025/019', invoiceDate: '2025-10-01', performanceDate: '2025-09-30', dueDate: '2025-10-10', performanceTypeLabel: 'Folyamatos (58. §)', validationSeverity: 'error', validationIssues: ['Áfa tv. 58. § (1a) b): a helyes teljesítési dátum a fizetési határidő (2025.10.10.).'], recommendedPerformanceDate: '2025-10-10', items: [{ description: 'Rendszergazdai átalánydíj', quantity: 1, unit: 'hó', unitPriceNet: 185000, vatRate: 0.27 }] },
+                3: { cinextRole: 'issuer', cinextRoleExplanation: 'Cinext Kft. a kiállító.', issuer: CINEXT_DATA, recipient: { name: 'Alfa Ingatlanfejlesztő Kft.', address: '1061 Budapest, Andrássy út 12.', taxNumber: '23456789-2-42' }, orderId: 'TAN-2025/09', invoiceDate: '2025-09-20', performanceDate: '2025-09-28', dueDate: '2025-09-28', performanceTypeLabel: 'Eseti teljesítés (55. §)', validationSeverity: 'error', validationIssues: ['Áfa tv. 55. §: a teljesítés nem lehet későbbi a számla kelténél.'], recommendedPerformanceDate: '2025-09-20', items: [{ description: 'IT biztonsági audit', quantity: 8, unit: 'óra', unitPriceNet: 25000, vatRate: 0.27 }] }
+            };
+            applyExtractedData(samples[id]);
+            showToast(`Minta #${id} betöltve!`, 'info');
+        }
+        async function downloadExcel() {
+            const workbook = new ExcelJS.Workbook();
+            const ws = workbook.addWorksheet('Munka1', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
+            ws.columns = [{ key: 'A', width: 24 }, { key: 'B', width: 12 }, { key: 'C', width: 9 }, { key: 'D', width: 19 }, { key: 'E', width: 15 }, { key: 'F', width: 10 }, { key: 'G', width: 16 }];
+            const fontBase = { name: 'Aptos Narrow', size: 11 }, fontBold = { name: 'Aptos Narrow', size: 11, bold: true }, fillBlue = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE7EDF5' } }, thinBorder = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+            ws.mergeCells('A2:G2'); ws.getCell('A2').value = 'TELJESÍTÉSI IGAZOLÁS'; ws.getCell('A2').font = { name: 'Aptos Narrow', size: 14, bold: true }; ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+            const addPartyRow = (r, lbl, val, bold = false) => {
+                ws.getCell(`A${r}`).value = lbl; ws.getCell(`A${r}`).font = bold ? fontBold : fontBase; ws.getCell(`A${r}`).border = thinBorder;
+                ws.mergeCells(`B${r}:G${r}`);
+                for (let c = 2; c <= 7; c++) { const cell = ws.getRow(r).getCell(c); cell.fill = fillBlue; cell.border = thinBorder; cell.font = fontBase; }
+                ws.getCell(`B${r}`).value = val || '';
+            };
+            addPartyRow(4, 'Vállalkozó:', tigState.contractorName, true); addPartyRow(5, 'Cím:', tigState.contractorAddress); addPartyRow(6, 'Adószám:', tigState.contractorTaxId); addPartyRow(7, 'Vállalkozó képviselője:', tigState.contractorRep); addPartyRow(8, 'Elérhetőség:', tigState.contractorContact);
+            addPartyRow(11, 'Megrendelő:', tigState.clientName, true); addPartyRow(12, 'Cím:', tigState.clientAddress); addPartyRow(13, 'Adószám:', tigState.clientTaxId); addPartyRow(14, 'Megrendelő képviselője', tigState.clientRep); addPartyRow(15, 'Elérhetőség:', tigState.clientContact);
+            ws.getCell('A17').value = 'Tárgy:'; ws.getCell('A17').font = fontBase; ws.getCell('A17').border = thinBorder;
+            ws.mergeCells('B17:D17'); ['B17', 'C17', 'D17'].forEach(ref => { ws.getCell(ref).fill = fillBlue; ws.getCell(ref).border = thinBorder; ws.getCell(ref).font = fontBase; }); ws.getCell('B17').value = tigState.subject || '';
+            ws.getCell('F17').value = 'Fiz.mód:'; ws.getCell('F17').font = fontBase; ws.getCell('F17').border = thinBorder;
+            ws.getCell('G17').value = tigState.paymentMethod || ''; ws.getCell('G17').fill = fillBlue; ws.getCell('G17').border = thinBorder; ws.getCell('G17').font = fontBase;
+            ws.getCell('A19').value = 'Teljesítés időpontja:'; ws.getCell('A19').font = fontBase; ws.getCell('A19').border = thinBorder;
+            ws.getCell('B19').value = tigState.completionDate || ''; ws.getCell('B19').fill = fillBlue; ws.getCell('B19').border = thinBorder; ws.getCell('B19').font = fontBase;
+            ws.mergeCells('D19:E19'); ['D19', 'E19'].forEach(ref => { ws.getCell(ref).border = thinBorder; ws.getCell(ref).font = fontBase; }); ws.getCell('D19').value = 'Megrendelés azonosítója:';
+            ws.mergeCells('F19:G19'); ['F19', 'G19'].forEach(ref => { ws.getCell(ref).fill = fillBlue; ws.getCell(ref).border = thinBorder; ws.getCell(ref).font = fontBase; }); ws.getCell('F19').value = tigState.orderId || '';
+            ws.mergeCells('A21:G21'); ws.getCell('A21').value = 'A teljesítés kapcsán az elvégzett munka ellenértékéről számla kiállítására és benyújtására jogosult az alábbiak szerint:'; ws.getCell('A21').font = fontBase;
+            ['Szolgáltatás', 'Mennyiség', 'Me', 'Egységár', 'Nettó ár', 'ÁFA', 'Bruttó ár'].forEach((h, i) => { const c = ws.getRow(22).getCell(i + 1); c.value = h; c.font = fontBold; c.border = thinBorder; });
+            const itemCount = Math.max(5, tigState.items.length);
+            for (let i = 0; i < itemCount; i++) {
+                const r = 23 + i, item = tigState.items[i] || {};
+                const hasData = item.name || item.quantity !== '' || item.unitPrice !== '';
+                ws.getCell(`A${r}`).value = item.name || ''; ws.getCell(`A${r}`).fill = fillBlue; ws.getCell(`A${r}`).border = thinBorder; ws.getCell(`A${r}`).font = fontBase;
+                ws.getCell(`B${r}`).value = item.quantity !== '' && item.quantity !== undefined ? Number(item.quantity) : null; ws.getCell(`B${r}`).fill = fillBlue; ws.getCell(`B${r}`).border = thinBorder; ws.getCell(`B${r}`).font = fontBase;
+                ws.getCell(`C${r}`).value = item.unit || ''; ws.getCell(`C${r}`).fill = fillBlue; ws.getCell(`C${r}`).border = thinBorder; ws.getCell(`C${r}`).font = fontBase;
+                ws.getCell(`D${r}`).value = item.unitPrice !== '' && item.unitPrice !== undefined ? Number(item.unitPrice) : null; ws.getCell(`D${r}`).fill = fillBlue; ws.getCell(`D${r}`).border = thinBorder; ws.getCell(`D${r}`).font = fontBase; ws.getCell(`D${r}`).numFmt = '#,##0" Ft"';
+                ws.getCell(`E${r}`).value = { formula: `D${r}*B${r}` }; ws.getCell(`E${r}`).border = thinBorder; ws.getCell(`E${r}`).font = fontBase; ws.getCell(`E${r}`).numFmt = '#,##0" Ft"';
+                ws.getCell(`F${r}`).value = hasData && item.vatRate !== '' ? Number(item.vatRate) : null; ws.getCell(`F${r}`).border = thinBorder; ws.getCell(`F${r}`).font = fontBase; ws.getCell(`F${r}`).numFmt = '0%';
+                ws.getCell(`G${r}`).value = { formula: `E${r}*(1+F${r})` }; ws.getCell(`G${r}`).border = thinBorder; ws.getCell(`G${r}`).font = fontBase; ws.getCell(`G${r}`).numFmt = '#,##0" Ft"';
+            }
+            const sumR = 23 + itemCount;
+            ws.mergeCells(`A${sumR}:D${sumR}`); ws.getCell(`A${sumR}`).value = 'Teljesítések összesen';
+            for (let c = 1; c <= 7; c++) { ws.getRow(sumR).getCell(c).font = fontBold; ws.getRow(sumR).getCell(c).border = thinBorder; }
+            ws.getCell(`E${sumR}`).value = { formula: `SUM(E23:E${sumR - 1})` }; ws.getCell(`E${sumR}`).numFmt = '#,##0" Ft"';
+            ws.getCell(`G${sumR}`).value = { formula: `SUM(G23:G${sumR - 1})` }; ws.getCell(`G${sumR}`).numFmt = '#,##0" Ft"';
+            const certR = sumR + 2; ws.mergeCells(`A${certR}:G${certR}`); ws.getCell(`A${certR}`).value = 'A feladat(ok) teljesítését igazolom, jelen jegyzőkönyv alapján a Vállalkozó a fenti teljesítések összértékű számla benyújtására jogosult.'; ws.getCell(`A${certR}`).font = fontBase;
+            const dateR = certR + 2; ws.getCell(`A${dateR}`).value = formatIssueDateLine(tigState.issuePlace, tigState.issueDate); ws.getCell(`A${dateR}`).fill = fillBlue; ws.getCell(`A${dateR}`).font = fontBase;
+            ws.mergeCells(`D${dateR + 1}:E${dateR + 1}`); ws.getCell(`D${dateR + 1}`).value = 'Vállalkozó'; ws.getCell(`D${dateR + 1}`).border = { top: { style: 'thin' } }; ws.getCell(`E${dateR + 1}`).border = { top: { style: 'thin' } };
+            ws.mergeCells(`D${dateR + 5}:E${dateR + 5}`); ws.getCell(`D${dateR + 5}`).value = 'Megrendelő'; ws.getCell(`D${dateR + 5}`).border = { top: { style: 'thin' } }; ws.getCell(`E${dateR + 5}`).border = { top: { style: 'thin' } };
+            const buffer = await workbook.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+            const a = document.createElement('a'); a.href = url; a.download = 'TIG_Cinext.xlsx'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            showToast('Excel fájl letöltve!', 'success');
+        }
+        async function downloadPdf() {
+            const jsPDFConstructor = window.jspdf?.jsPDF || window.jsPDF;
+            const previewContainer = document.getElementById('live-preview-container');
+            if (document.fonts?.ready) await document.fonts.ready;
+            const stagingHost = document.createElement('div');
+            stagingHost.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#ffffff;';
+            const cloneSheet = previewContainer.cloneNode(true);
+            stagingHost.appendChild(cloneSheet);
+            document.body.appendChild(stagingHost);
+            try {
+                const canvas = await window.html2canvas(cloneSheet, { scale: 2.5, backgroundColor: '#ffffff', windowWidth: 794 });
+                const pdf = new jsPDFConstructor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+                const imgWidth = 190;
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 10, 10, imgWidth, Math.min(277, imgHeight));
+                pdf.save('TIG_Cinext.pdf');
+                showToast('PDF letöltve!', 'success');
+            } finally { document.body.removeChild(stagingHost); }
+        }
+        function showToast(msg, type = 'info') {
+            const c = document.getElementById('toast-container');
+            const t = document.createElement('div');
+            t.className = 'pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-medium text-white ' + (type === 'success' ? 'bg-emerald-900' : type === 'error' ? 'bg-red-900' : 'bg-slate-900');
+            t.textContent = msg; c.appendChild(t); setTimeout(() => t.remove(), 3500);
+        }
+        window.onload = () => { syncFormFromState(); renderItemsEditor(); renderLivePreview(); setupDragAndDrop(); if (window.lucide) lucide.createIcons(); };
+    </script>
+</body>
+</html>
