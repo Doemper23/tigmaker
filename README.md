@@ -9,3 +9,8 @@
    - Cinext Kft. szerepkör-azonosítás (kiállító vs. befogadó).
    - Magyar Áfa tv. 55. § (eseti) és 58. § (folyamatos / időszakos) teljesítési időpont ellenőrzés.
    - Szerkeszthető Excel (`.xlsx`) generálás dinamikus képletekkel és A4 PDF export.
+
+## Hozzáférés-védelem (Netlify)
+Az oldalt a `netlify/edge-functions/auth.ts` edge function HTTP Basic Auth-tal védi.
+A felhasználónév és a jelszó a Netlify környezeti változóiból jön: `SITE_USER` (alapérték: `cinext`) és `SITE_PASSWORD`.
+Ha a `SITE_PASSWORD` nincs beállítva, az oldal 503-at ad (fail closed). Változó módosítása után új deploy kell.
