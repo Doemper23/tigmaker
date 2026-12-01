@@ -14,3 +14,7 @@
 Az oldalt a `netlify/edge-functions/auth.ts` edge function HTTP Basic Auth-tal védi.
 A felhasználónév és a jelszó a Netlify környezeti változóiból jön: `SITE_USER` (alapérték: `cinext`) és `SITE_PASSWORD`.
 Ha a `SITE_PASSWORD` nincs beállítva, az oldal 503-at ad (fail closed). Változó módosítása után új deploy kell.
+
+## Élesítés
+- URL: https://tig.domapp.link (Netlify projekt: `cinext-tig-generator`)
+- DNS: Cloudflare, nem proxyzott CNAME → `cinext-tig-generator.netlify.app`
