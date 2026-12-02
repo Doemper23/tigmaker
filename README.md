@@ -10,11 +10,12 @@
    - Magyar Áfa tv. 55. § (eseti) és 58. § (folyamatos / időszakos) teljesítési időpont ellenőrzés.
    - Szerkeszthető Excel (`.xlsx`) generálás dinamikus képletekkel és A4 PDF export.
 
-## Hozzáférés-védelem (Netlify)
-Az oldalt a `netlify/edge-functions/auth.ts` edge function HTTP Basic Auth-tal védi.
-A felhasználónév és a jelszó a Netlify környezeti változóiból jön: `SITE_USER` (alapérték: `cinext`) és `SITE_PASSWORD`.
-Ha a `SITE_PASSWORD` nincs beállítva, az oldal 503-at ad (fail closed). Változó módosítása után új deploy kell.
-
-## Élesítés
-- URL: https://tig.domapp.link (Netlify projekt: `cinext-tig-generator`)
-- DNS: Cloudflare, nem proxyzott CNAME → `cinext-tig-generator.netlify.app`
+## Hozzáférés-védelem és élesítés (2026-12-02-től: Cloudflare Pages)
+- Élő cím: **https://tig.domapp.link** (a domapp.link indítólapjáról is elérhető).
+- Hosting: Cloudflare Pages, `tig` projekt, GitHubhoz kötve: az alapértelmezett ág (`claude/confident-johnson-nse4v4`) minden
+  commitja automatikusan élesedik; kimeneti mappa: `public`, nincs build-parancs.
+- **Jelszavas kapu:** `functions/_middleware.js` (közös a domapp.link appjaival; forrás: `Doemper23/domapp`, `gate/_middleware.js`).
+  Csak jelszó kell; a jelszó a Supabase `public.app_gates` táblájában van (bcrypt, app kulcs: `tig`), és a
+  **domapp.link admin menüjében** állítható. 10 hibás próbálkozás után 15 percre lezár. A Pages-projekt környezeti
+  változói: `GATE_APP`, `GATE_LABEL`, `GATE_SECRET` (titkos).
+- A korábbi Netlify-változat (`netlify/edge-functions/auth.ts`, Basic Auth) már nincs használatban; a Netlify-projekt tartalék.
