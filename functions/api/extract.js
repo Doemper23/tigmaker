@@ -33,7 +33,7 @@ const props = {
     type: 'array',
     items: {
       type: 'object',
-      properties: { description: str, quantity: { type: 'number' }, unit: str, unitPriceNet: { type: 'number' }, vatRate: { type: 'number' } },
+      properties: { description: str, quantity: { type: 'number' }, unit: str, unitPriceNet: { type: 'number' }, vatRate: { type: 'number', description: 'ÁFA-kulcs törtként: 27% = 0.27, 5% = 0.05, 0% = 0' } },
       required: ['description', 'quantity', 'unit', 'unitPriceNet', 'vatRate'],
       additionalProperties: false,
     },
@@ -83,5 +83,10 @@ export async function onRequestPost({ request, env }) {
   const msg = await res.json();
   if (msg.stop_reason === 'refusal' || msg.stop_reason === 'max_tokens') return json({ error: `Az AI nem tudta feldolgozni (${msg.stop_reason}).` }, 422);
   const text = (msg.content || []).find((b) => b.type === 'text')?.text;
-  try { return json(JSON.parse(text)); } catch { return json({ error: 'Érvénytelen AI válasz.' }, 502); }
+  try {
+    const out = JSON.parse(text);
+    // Biztonsági háló: a 27 / 27% értéket tört formára (0.27) alakítjuk.
+    for (const it of out.items || []) if (it.vatRate > 1) it.vatRate = it.vatRate / 100;
+    return json(out);
+  } catch { return json({ error: 'Érvénytelen AI válasz.' }, 502); }
 }
