@@ -519,10 +519,10 @@
             if (Array.isArray(data.items) && data.items.length > 0) {
                 tigState.items = data.items.map(item => ({
                     name: cleanEmptyValue(item.description) || cleanEmptyValue(item.name),
-                    quantity: item.quantity ?? 1,
+                    quantity: Number.isFinite(Number(item.quantity)) && item.quantity !== '' && item.quantity !== null ? Number(item.quantity) : 1,
                     unit: cleanEmptyValue(item.unit) || 'alk',
-                    unitPrice: item.unitPriceNet ?? item.unitPrice ?? 0,
-                    vatRate: item.vatRate !== undefined ? item.vatRate : 0.27
+                    unitPrice: Number(item.unitPriceNet ?? item.unitPrice) || 0,
+                    vatRate: Number.isFinite(Number(item.vatRate)) && item.vatRate !== '' && item.vatRate !== null && item.vatRate !== undefined ? (Number(item.vatRate) > 1 ? Number(item.vatRate) / 100 : Number(item.vatRate)) : 0.27
                 }));
             }
             renderAuditPanel(data); syncFormFromState(); renderItemsEditor(); renderLivePreview();
@@ -538,7 +538,7 @@
             document.getElementById('audit-type-title').textContent = data.performanceTypeLabel || '';
             document.getElementById('audit-type-desc').textContent = data.performanceTypeReason || '';
             document.getElementById('audit-date-title').textContent = data.validationSeverity === 'ok' ? 'Megfelelő dátumozás' : 'Hibás teljesítési dátum!';
-            document.getElementById('audit-dates-list').innerHTML = `<div>Számla kelte: <strong>${formatIsoToHungarianDate(data.invoiceDate) || '-'}</strong></div><div>Megadott teljesítés: <strong>${formatIsoToHungarianDate(data.performanceDate) || '-'}</strong></div><div>Fizetési határidő: <strong>${formatIsoToHungarianDate(data.dueDate) || '-'}</strong></div>`;
+            document.getElementById('audit-dates-list').innerHTML = `<div>Számla kelte: <strong>${escapeHtml(formatIsoToHungarianDate(data.invoiceDate)) || '-'}</strong></div><div>Megadott teljesítés: <strong>${escapeHtml(formatIsoToHungarianDate(data.performanceDate)) || '-'}</strong></div><div>Fizetési határidő: <strong>${escapeHtml(formatIsoToHungarianDate(data.dueDate)) || '-'}</strong></div>`;
             const alertBox = document.getElementById('audit-alert-box');
             const btnApply = document.getElementById('btn-apply-recommended-date');
             if (data.validationSeverity !== 'ok' && data.validationIssues?.length) {
