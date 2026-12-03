@@ -7,6 +7,7 @@
    (`claude-opus-5-5`, strukturált JSON kimenet). A kulcs **csak szerveroldalon** van: a Pages-projekt `ANTHROPIC_API_KEY` titkos
    környezeti változója (Settings → Variables and Secrets → Secret). A böngészőben már nincs kulcs-megadás. A végpontot a jelszavas kapu védi.
 4. **Fő funkciók:**
+   - Számla vagy Cinext megrendelőlap (PDF/kép) feltöltése: a megrendelőlapból a TIG adatai (megrendelő, tárgy, azonosító, tételek, teljesítés = rendezvény időpontja) közvetlenül kitöltődnek, dátumellenőrzés nélkül.
    - Cinext Kft. szerepkör-azonosítás (kiállító vs. befogadó).
    - Magyar Áfa tv. 55. § (eseti) és 58. § (folyamatos / időszakos) teljesítési időpont ellenőrzés.
    - Szerkeszthető Excel (`.xlsx`) generálás dinamikus képletekkel és A4 PDF export (vektoros, kijelölhető szöveggel, beágyazott Liberation Sans betűtípussal: `public/fonts`).

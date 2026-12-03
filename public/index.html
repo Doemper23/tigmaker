@@ -66,7 +66,7 @@
                     <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
                         <div class="flex items-center gap-2">
                             <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center">1</span>
-                            <h2 class="font-semibold text-slate-900">Számla feltöltése és előzetes audit</h2>
+                            <h2 class="font-semibold text-slate-900">Számla vagy megrendelőlap feltöltése és előzetes audit</h2>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             <button type="button" onclick="loadSampleScenario(1)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors">Minta 1 (Helyes kimenő)</button>
@@ -81,7 +81,7 @@
                                 <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 mx-auto flex items-center justify-center">
                                     <i data-lucide="upload-cloud" class="w-6 h-6"></i>
                                 </div>
-                                <p class="text-sm font-medium text-slate-700">Húzd ide a számlát, vagy <span class="text-blue-600 underline">kattints a tallózáshoz</span></p>
+                                <p class="text-sm font-medium text-slate-700">Húzd ide a számlát vagy megrendelőlapot, vagy <span class="text-blue-600 underline">kattints a tallózáshoz</span></p>
                                 <p class="text-xs text-slate-500">Támogatott formátumok: PDF, JPG, PNG, WebP (max. 15 MB)</p>
                             </div>
                             <div id="file-preview-box" class="hidden flex items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200 text-left">
@@ -477,17 +477,18 @@
             document.getElementById('file-preview-box').classList.remove('hidden');
             document.getElementById('file-name').textContent = file.name;
             document.getElementById('file-meta').textContent = `${file.type === 'application/pdf' ? 'PDF dokumentum' : 'Képfájl'} • ${Math.round(file.size / 1024)} KB`;
-            setAiStatus('loading', '<span>A Claude AI elemzi a számlát és kinyeri az adatokat...</span>');
+            setAiStatus('loading', '<span>A Claude AI elemzi a dokumentumot (számla vagy megrendelőlap) és kinyeri az adatokat...</span>');
             try {
                 const base64Data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
                 const extracted = await callInvoiceExtractor(base64Data, file.type);
                 applyExtractedData(extracted);
-                setAiStatus('success', '<span>Sikeres adatkinyerés és számlaellenőrzés!</span>');
-                showToast('Számla adatai sikeresen kinyerve!', 'success');
+                const isOrder = extracted.documentType === 'order_form';
+                setAiStatus('success', isOrder ? '<span>Megrendelőlap feldolgozva, az adatok kinyerve!</span>' : '<span>Sikeres adatkinyerés és számlaellenőrzés!</span>');
+                showToast(isOrder ? 'Megrendelőlap adatai kinyerve!' : 'Számla adatai sikeresen kinyerve!', 'success');
             } catch (err) {
                 console.error(err);
                 setAiStatus('error', `<span>Hiba történt az AI feldolgozás során: ${escapeHtml(String(err.message || err))}</span>`);
-                showToast('Nem sikerült feldolgozni a számlát.', 'error');
+                showToast('Nem sikerült feldolgozni a dokumentumot.', 'error');
             }
         }
         async function callInvoiceExtractor(base64Data, mimeType) {
@@ -511,6 +512,7 @@
                 setCinextAsParty('contractor', false);
                 tigState.clientName = cleanEmptyValue(recipient.name); tigState.clientAddress = cleanEmptyValue(recipient.address); tigState.clientTaxId = cleanEmptyValue(recipient.taxNumber); tigState.clientRep = cleanEmptyValue(recipient.representative); tigState.clientContact = cleanEmptyValue(recipient.contact);
             }
+            if (cleanEmptyValue(data.subject)) tigState.subject = cleanEmptyValue(data.subject);
             tigState.paymentMethod = cleanEmptyValue(data.paymentMethod) || 'Utalás';
             const perfFormatted = formatIsoToHungarianDate(data.performanceDate, true);
             if (perfFormatted) tigState.completionDate = perfFormatted;
@@ -532,6 +534,18 @@
             const section = document.getElementById('audit-report-section');
             section.classList.remove('hidden');
             const badge = document.getElementById('audit-overall-badge');
+            if (data.documentType === 'order_form') {
+                badge.textContent = 'MEGRENDELŐLAP ALAPJÁN';
+                badge.className = 'px-3 py-1 text-xs font-bold rounded-full bg-blue-100 text-blue-800';
+                document.getElementById('audit-role-title').textContent = 'Kiállító (Vállalkozó)';
+                document.getElementById('audit-role-desc').textContent = data.cinextRoleExplanation || 'A Cinext Kft. a szolgáltató a megrendelőlapon.';
+                document.getElementById('audit-type-title').textContent = 'Megrendelőlap alapján';
+                document.getElementById('audit-type-desc').textContent = data.performanceTypeReason || 'A teljesítés időpontja a rendezvény időpontja. Számla nincs, ezért az Áfa tv. szerinti dátumellenőrzés nem releváns.';
+                document.getElementById('audit-date-title').textContent = 'Teljesítés időpontja';
+                document.getElementById('audit-dates-list').innerHTML = `<div>Megrendelő azonosító: <strong>${escapeHtml(data.orderId) || '-'}</strong></div><div>Teljesítés (rendezvény időpontja): <strong>${escapeHtml(formatIsoToHungarianDate(data.performanceDate)) || '-'}</strong></div>`;
+                document.getElementById('audit-alert-box').classList.add('hidden');
+                return;
+            }
             badge.textContent = data.validationSeverity === 'ok' ? 'MEGFELELŐ TELJESÍTÉS' : 'HIBÁS TELJESÍTÉS';
             badge.className = data.validationSeverity === 'ok' ? 'px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800' : 'px-3 py-1 text-xs font-bold rounded-full bg-red-100 text-red-800';
             document.getElementById('audit-role-title').textContent = data.cinextRole === 'recipient' ? 'BEFOGADÓ (Vevő)' : 'Kiállító (Vállalkozó)';
