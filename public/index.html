@@ -46,10 +46,6 @@
                 </div>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
-                <button type="button" onclick="openApiKeyModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer" title="Gemini API kulcs beállítása">
-                    <i data-lucide="key" class="w-4 h-4 text-amber-600"></i>
-                    <span class="hidden md:inline">API kulcs</span>
-                </button>
                 <button type="button" id="btn-export-pdf-top" onclick="downloadPdf()" class="inline-flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl shadow-sm transition-all cursor-pointer">
                     <i data-lucide="file-text" class="w-4 h-4"></i>
                     <span>PDF letöltése</span>
@@ -243,41 +239,7 @@
         </div>
     </main>
 
-    <!-- API Kulcs Modal -->
-    <div id="apikey-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 p-5 space-y-4">
-            <h3 class="font-bold text-slate-900 text-base">Google Gemini API Kulcs beállítása</h3>
-            <p class="text-xs text-slate-600 leading-relaxed">Add meg a Google AI Studio API kulcsodat (a böngésződ helyi tárhelyén mentjük el), hogy a számlafeldolgozó AI külső szerveren is működjön.</p>
-            <input type="password" id="modal-api-key-input" placeholder="AIzaSy..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl font-mono outline-none focus:ring-2 focus:ring-blue-500">
-            <div class="flex justify-end gap-2">
-                <button type="button" onclick="closeApiKeyModal()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Mégse</button>
-                <button type="button" onclick="saveApiKeyFromModal()" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">Mentés</button>
-            </div>
-        </div>
-    </div>
-
     <script>
-        const DEFAULT_EMBEDDED_API_KEY = "__EMBEDDED_GEMINI_API_KEY__";
-        function getActiveGeminiApiKey() {
-            const stored = localStorage.getItem('cinext_gemini_api_key');
-            if (stored && stored.trim()) return stored.trim();
-            if (DEFAULT_EMBEDDED_API_KEY && DEFAULT_EMBEDDED_API_KEY !== "__EMBEDDED_GEMINI_API_KEY__") return DEFAULT_EMBEDDED_API_KEY;
-            return "";
-        }
-        function openApiKeyModal() {
-            document.getElementById('modal-api-key-input').value = getActiveGeminiApiKey();
-            document.getElementById('apikey-modal').classList.remove('hidden');
-        }
-        function closeApiKeyModal() {
-            document.getElementById('apikey-modal').classList.add('hidden');
-        }
-        function saveApiKeyFromModal() {
-            const val = document.getElementById('modal-api-key-input').value.trim();
-            if (val) localStorage.setItem('cinext_gemini_api_key', val);
-            else localStorage.removeItem('cinext_gemini_api_key');
-            closeApiKeyModal();
-            showToast('Gemini API kulcs elmentve!', 'success');
-        }
 
         const CINEXT_DATA = {
             name: 'Cinext Kft.',
@@ -510,62 +472,30 @@
             el.innerHTML = html;
         }
         async function processUploadedFile(file) {
-            const apiKey = getActiveGeminiApiKey();
-            if (!apiKey) {
-                openApiKeyModal();
-                showToast('Add meg a Gemini API kulcsodat az AI számlafeldolgozáshoz!', 'info');
-                return;
-            }
             document.getElementById('upload-prompt').classList.add('hidden');
             document.getElementById('file-preview-box').classList.remove('hidden');
             document.getElementById('file-name').textContent = file.name;
             document.getElementById('file-meta').textContent = `${file.type === 'application/pdf' ? 'PDF dokumentum' : 'Képfájl'} • ${Math.round(file.size / 1024)} KB`;
-            setAiStatus('loading', '<span>A Gemini AI elemzi a számlát és kinyeri az adatokat...</span>');
+            setAiStatus('loading', '<span>A Claude AI elemzi a számlát és kinyeri az adatokat...</span>');
             try {
                 const base64Data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
-                const extracted = await callGeminiInvoiceExtractor(base64Data, file.type, apiKey);
+                const extracted = await callInvoiceExtractor(base64Data, file.type);
                 applyExtractedData(extracted);
                 setAiStatus('success', '<span>Sikeres adatkinyerés és számlaellenőrzés!</span>');
                 showToast('Számla adatai sikeresen kinyerve!', 'success');
             } catch (err) {
                 console.error(err);
-                setAiStatus('error', '<span>Hiba történt az AI feldolgozás során. Ellenőrizd az API kulcsot!</span>');
+                setAiStatus('error', '<span>Hiba történt az AI feldolgozás során. Próbáld újra!</span>');
                 showToast('Nem sikerült feldolgozni a számlát.', 'error');
             }
         }
-        async function callGeminiInvoiceExtractor(base64Data, mimeType, apiKey) {
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-            const systemPrompt = `Te egy precíz magyar adójogi és számlaellenőrző szakértő vagy.
-Elemezd a számlát a Cinext Kft. (Adószám: 25591451-2-42, 1082 Budapest, Futó utca 47-53. VII. em.) szempontjából (cinextRole: "issuer" | "recipient" | "none") és a magyar Áfa tv. 55. § / 58. § szabályai szerint. Ha bármely adat nem szerepel a számlán, hagyj üres stringet ("").`;
-            const partySchema = { type: "OBJECT", properties: { name: { type: "STRING" }, address: { type: "STRING" }, taxNumber: { type: "STRING" }, representative: { type: "STRING" }, contact: { type: "STRING" } } };
-            const payload = {
-                systemInstruction: { parts: [{ text: systemPrompt }] },
-                contents: [{ role: "user", parts: [{ text: "Elemezd a csatolt számlát!" }, { inlineData: { mimeType, data: base64Data } }] }],
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                        type: "OBJECT",
-                        properties: {
-                            cinextRole: { type: "STRING", enum: ["issuer", "recipient", "none"] },
-                            cinextRoleExplanation: { type: "STRING" },
-                            issuer: partySchema, recipient: partySchema,
-                            invoiceNumber: { type: "STRING" }, orderId: { type: "STRING" }, paymentMethod: { type: "STRING" },
-                            invoiceDate: { type: "STRING" }, performanceDate: { type: "STRING" }, dueDate: { type: "STRING" },
-                            billingPeriodStart: { type: "STRING" }, billingPeriodEnd: { type: "STRING" },
-                            performanceType: { type: "STRING", enum: ["one_time", "continuous"] },
-                            performanceTypeLabel: { type: "STRING" }, performanceTypeReason: { type: "STRING" },
-                            isPerformanceValid: { type: "BOOLEAN" }, validationSeverity: { type: "STRING", enum: ["ok", "warning", "error"] },
-                            validationIssues: { type: "ARRAY", items: { type: "STRING" } },
-                            recommendedPerformanceDate: { type: "STRING" }, partnerCorrectionDraft: { type: "STRING" },
-                            items: { type: "ARRAY", items: { type: "OBJECT", properties: { description: { type: "STRING" }, quantity: { type: "NUMBER" }, unit: { type: "STRING" }, unitPriceNet: { type: "NUMBER" }, vatRate: { type: "NUMBER" } } } }
-                        }
-                    }
-                }
-            };
-            const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const result = await response.json();
-            return JSON.parse(result.candidates[0].content.parts[0].text);
+        async function callInvoiceExtractor(base64Data, mimeType) {
+            const response = await fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: base64Data, mimeType }) });
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({}));
+                throw new Error(err.error || `HTTP ${response.status}`);
+            }
+            return response.json();
         }
         function applyExtractedData(data) {
             if (!data || typeof data !== 'object') return;

@@ -3,8 +3,9 @@
 ## Telepítés és használat külső felületen
 1. Csomagold ki a ZIP fájlt egy tetszőleges mappába.
 2. Az `index.html` egy teljesen önálló, build-lépés nélküli webalkalmazás. Feltölthető közvetlenül **Netlify**, **Vercel**, **GitHub Pages**, **Firebase Hosting** vagy bármilyen statikus webszerver gyökérkönyvtárába.
-3. **Google Gemini API kulcs beállítása:**
-   - Az alkalmazás jobb felső sarkában található **API kulcs** gombbal bármikor megadhatsz egy saját Google AI Studio API kulcsot (a böngésző helyi tárhelyén menti el), vagy közvetlenül az `index.html` fájlban a `DEFAULT_EMBEDDED_API_KEY` változóba is beírhatod.
+3. **Claude (Anthropic) API kulcs:** a számlafeldolgozás a `functions/api/extract.js` Cloudflare Pages Function-ön keresztül hívja a Claude-ot
+   (`claude-opus-5-5`, strukturált JSON kimenet). A kulcs **csak szerveroldalon** van: a Pages-projekt `ANTHROPIC_API_KEY` titkos
+   környezeti változója (Settings → Variables and Secrets → Secret). A böngészőben már nincs kulcs-megadás. A végpontot a jelszavas kapu védi.
 4. **Fő funkciók:**
    - Cinext Kft. szerepkör-azonosítás (kiállító vs. befogadó).
    - Magyar Áfa tv. 55. § (eseti) és 58. § (folyamatos / időszakos) teljesítési időpont ellenőrzés.
