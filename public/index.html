@@ -635,11 +635,13 @@
             const a = document.createElement('a'); a.href = url; a.download = exportFileName('xlsx'); document.body.appendChild(a); a.click(); document.body.removeChild(a);
             showToast('Excel fájl letöltve!', 'success');
         }
-        // Fájlnév: Cegnev_tig_ÉÉÉÉHHNN.kiterjesztés (a cégnév a nem Cinext fél, ékezet és írásjel nélkül; dátum: az export napja).
+        // Fájlnév: Cegnev_tig_ÉÉÉÉHHNN.kiterjesztés (a cégnév a nem Cinext fél, ékezet és írásjel nélkül; dátum: a teljesítés időpontja).
         function exportFileName(ext) {
             const partner = isCinextMatch(tigState.contractorName, tigState.contractorTaxId) ? tigState.clientName : tigState.contractorName;
             const company = (partner || 'Cegnev').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]/g, '') || 'Cegnev';
-            const n = new Date(), d = `${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, '0')}${String(n.getDate()).padStart(2, '0')}`;
+            // A teljesítés időpontjából: ÉÉÉÉHHNN, pontok nélkül; ha nem olvasható ki, a mai dátum.
+            const m = String(tigState.completionDate || '').match(/(\d{4})\D*(\d{1,2})\D*(\d{1,2})/), n = new Date();
+            const d = m ? `${m[1]}${m[2].padStart(2, '0')}${m[3].padStart(2, '0')}` : `${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, '0')}${String(n.getDate()).padStart(2, '0')}`;
             return `${company}_tig_${d}.${ext}`;
         }
         let _pdfFonts = null;

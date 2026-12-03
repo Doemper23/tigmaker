@@ -11,7 +11,7 @@
    - Cinext Kft. szerepkör-azonosítás (kiállító vs. befogadó).
    - Magyar Áfa tv. 55. § (eseti) és 58. § (folyamatos / időszakos) teljesítési időpont ellenőrzés.
    - Szerkeszthető Excel (`.xlsx`) generálás dinamikus képletekkel és A4 PDF export (vektoros, kijelölhető szöveggel, beágyazott Liberation Sans betűtípussal: `public/fonts`).
-   - Exportált fájlnév: `Cegnev_tig_ÉÉÉÉHHNN.pdf|xlsx` (a cégnév a nem Cinext fél, ékezet és írásjel nélkül; a dátum az export napja).
+   - Exportált fájlnév: `Cegnev_tig_ÉÉÉÉHHNN.pdf|xlsx` (a cégnév a nem Cinext fél, ékezet és írásjel nélkül; a dátum a teljesítés időpontja).
 
 ## Hozzáférés-védelem és élesítés (2026-12-02-től: Cloudflare Pages)
 - Élő cím: **https://tig.domapp.link** (a domapp.link indítólapjáról is elérhető).
