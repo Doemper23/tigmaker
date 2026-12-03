@@ -76,8 +76,9 @@ export async function onRequestPost({ request, env }) {
   });
 
   if (!res.ok) {
-    console.error('Anthropic hiba', res.status, (await res.text()).slice(0, 500));
-    return json({ error: 'Az AI szolgáltatás hibát adott.' }, 502);
+    const detail = (await res.text()).slice(0, 400);
+    console.error('Anthropic hiba', res.status, detail);
+    return json({ error: `Az AI szolgáltatás hibát adott (${res.status}): ${detail}` }, 502);
   }
   const msg = await res.json();
   if (msg.stop_reason === 'refusal' || msg.stop_reason === 'max_tokens') return json({ error: `Az AI nem tudta feldolgozni (${msg.stop_reason}).` }, 422);

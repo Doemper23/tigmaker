@@ -485,7 +485,7 @@
                 showToast('Számla adatai sikeresen kinyerve!', 'success');
             } catch (err) {
                 console.error(err);
-                setAiStatus('error', '<span>Hiba történt az AI feldolgozás során. Próbáld újra!</span>');
+                setAiStatus('error', `<span>Hiba történt az AI feldolgozás során: ${escapeHtml(String(err.message || err))}</span>`);
                 showToast('Nem sikerült feldolgozni a számlát.', 'error');
             }
         }
