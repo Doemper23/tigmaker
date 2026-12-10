@@ -447,6 +447,8 @@
                         <tr><td colspan="3"></td><td colspan="2" class="excel-border-t text-center pt-1 pb-1">Vállalkozó</td><td colspan="2"></td></tr>
                         <tr class="spacer-row-lg"><td colspan="7">&nbsp;</td></tr>
                         <tr><td colspan="3"></td><td colspan="2" class="excel-border-t text-center pt-1 pb-1">Megrendelő</td><td colspan="2"></td></tr>
+                        <tr class="spacer-row-lg"><td colspan="7">&nbsp;</td></tr>
+                        <tr><td colspan="3"></td><td colspan="2" class="excel-border-t text-center pt-1 pb-1">Szakmai jóváhagyó</td><td colspan="2"></td></tr>
                     </tbody>
                 </table>`;
         }
@@ -615,6 +617,7 @@
             const dateR = certR + 2; ws.getCell(`A${dateR}`).value = formatIssueDateLine(tigState.issuePlace, tigState.issueDate); ws.getCell(`A${dateR}`).fill = fillBlue; ws.getCell(`A${dateR}`).font = fontBase;
             ws.mergeCells(`D${dateR + 1}:E${dateR + 1}`); ws.getCell(`D${dateR + 1}`).value = 'Vállalkozó'; ws.getCell(`D${dateR + 1}`).border = { top: { style: 'thin' } }; ws.getCell(`E${dateR + 1}`).border = { top: { style: 'thin' } };
             ws.mergeCells(`D${dateR + 5}:E${dateR + 5}`); ws.getCell(`D${dateR + 5}`).value = 'Megrendelő'; ws.getCell(`D${dateR + 5}`).border = { top: { style: 'thin' } }; ws.getCell(`E${dateR + 5}`).border = { top: { style: 'thin' } };
+            ws.mergeCells(`D${dateR + 9}:E${dateR + 9}`); ws.getCell(`D${dateR + 9}`).value = 'Szakmai jóváhagyó'; ws.getCell(`D${dateR + 9}`).border = { top: { style: 'thin' } }; ws.getCell(`E${dateR + 9}`).border = { top: { style: 'thin' } };
             const buffer = await workbook.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
             const a = document.createElement('a'); a.href = url; a.download = 'TIG_Cinext.xlsx'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
